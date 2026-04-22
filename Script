@@ -4,7 +4,7 @@ local GoodSignal = loadstring(game:HttpGet("https://raw.githubusercontent.com/Ka
 
 local Input = not game:GetService("UserInputService").TouchEnabled
 
-local PlaceInfos = game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+local PlaceInfos = game:GetService("MarketplaceService"):GetProductInfoAsync(game.PlaceId)
 
 UtilsModule:Utils("Notification", {[1] = "Info", [2] = "Loaded as @" .. game.Players.LocalPlayer.DisplayName, [3] = 5})
 
@@ -93,6 +93,19 @@ Tabs.Farm:CreateButton({
    Name = "Refresh Enemies",
    Callback = function()
         local FoundedEntities = {}
+        local SeenNames = {}
+
+         for _, Mob in ipairs(workspace.NPCs:GetChildren()) do
+             if Mob:IsA("Model") and Mob:GetAttribute("_NPCReady") and not Mob:GetAttribute("IsTrainingDummy") and Mob:FindFirstChild("Humanoid") and Mob.Humanoid.Health > 0 then
+                local nameToAdd = Mob.Humanoid.DisplayName
+                local cleanName = string.gsub(nameToAdd, "%s*%[.*%]$", "")
+
+                 if not SeenNames[cleanName] then
+                    table.insert(FoundedEntities, cleanName)
+                    SeenNames[cleanName] = true
+                 end
+            end
+        end
         
         Dropdowns["EnemiesDropdown"]:Refresh(FoundedEntities)
    end,
@@ -101,7 +114,7 @@ Tabs.Farm:CreateButton({
 Dropdowns["WeaponsDropdown"] = Tabs.Farm:CreateDropdown({
    Name = "Select Weapon",
    Options = {},
-   CurrentOption = {},
+   CurrentOption = {"No Weapon"},
    MultipleOptions = false,
    Flag = "DropdownWeapons",
    Callback = function(Options)
@@ -154,18 +167,22 @@ Toggles["StartSelectedEnemies"].GetSignal:Connect(function()
             local ClosestEnemie = nil
             local ClosestDistance = math.huge
 
-          --[[  for _, Mob in ipairs(workspace.CharactersAndNPCs:GetChildren()) do
-                if Mob:IsA("Model") and table.find(Dropdowns["EnemiesDropdown"].CurrentOption, Mob.Name) and Mob:FindFirstChild("HumanoidRootPart") and Mob.Humanoid.Health > 0 then
-                    local Distance = (Mob.HumanoidRootPart.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude
+            for _, Mob in ipairs(workspace.NPCs:GetChildren()) do
+                if Mob:IsA("Model") and Mob:FindFirstChild("Humanoid") and table.find(Dropdowns["EnemiesDropdown"].CurrentOption, Mob.Humanoid.DisplayName) and Mob.Humanoid.Health > 0 then
+                    local Distance = (Mob:GetPivot().Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude
                     if Distance < ClosestDistance then
                         ClosestDistance = Distance
                         ClosestEnemie = Mob
                     end
                 end
-            end]]
+            end
 
             if ClosestEnemie then
-               
+
+                if LP.Character:FindFirstChildOfClass("Tool") then
+                    UtilsModule:Utils("TeleportPlayer", {ClosestEnemie:GetPivot(), ModesIndex[Dropdowns["ModesPositionDropdown"].CurrentOption[1]]})
+                    game:GetService("ReplicatedStorage").CombatSystem.Remotes.RequestHit:FireServer()
+                 end
             end
         end
 
@@ -211,12 +228,76 @@ Sliders["SliderDistance"] = Tabs.Farm:CreateSlider({
    end,
 })
 
-UpdateModeDistance()
-
-NewToggle("InstaKill", "Farm", "Insta Kill (will wait to do 10% of damage to mob)", false, "ToggleInstaKill")
 NewToggle("UseSkills", "Farm", "Use Skills", false, "ToggleUseSkills")
 
+Toggles["UseSkills"].GetSignal:Connect(function()
+    while Toggles["UseSkills"].CurrentValue do
+
+        
+        task.wait(0.1)
+    end
+end)
+
+UpdateModeDistance()
+
+Tabs.Farm:CreateDivider()
+Tabs.Farm:CreateLabel("Kill Aura Prioritizes NPCS selected at Enemies Dropdown")
+
+NewToggle("KillAura", "Farm", "Kill Aura", false, "ToggleKillAura")
+
+Toggles["KillAura"].GetSignal:Connect(function()
+    while Toggles["KillAura"].CurrentValue do
+
+        if CheckIfSpawned() then
+            
+            local LP = game.Players.LocalPlayer
+
+            if not LP.Character:FindFirstChild(Dropdowns["WeaponsDropdown"].CurrentOption[1]) and LP.Backpack:FindFirstChild(Dropdowns["WeaponsDropdown"].CurrentOption[1]) then
+                LP.Backpack:FindFirstChild(Dropdowns["WeaponsDropdown"].CurrentOption[1]).Parent = LP.Character
+            end
+
+            local ClosestEnemie = nil
+            local ClosestDistance = math.huge
+
+            for _, Mob in ipairs(workspace.NPCs:GetChildren()) do
+                if Mob:IsA("Model") and Mob:FindFirstChild("Humanoid") and Mob:FindFirstChild("HumanoidRootPart") and Mob.Humanoid.Health > 0 and not Mob:GetAttribute("IsTrainingDummy") then
+                    local Distance = (Mob:FindFirstChild("HumanoidRootPart").Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude
+
+                    if Dropdowns["EnemiesDropdown"].CurrentOption[1] and table.find(Dropdowns["EnemiesDropdown"].CurrentOption, Mob.Humanoid.DisplayName) then
+                        ClosestDistance = Distance
+                        ClosestEnemie = Mob
+                    else
+                        if Distance < ClosestDistance then
+                            ClosestDistance = Distance
+                            ClosestEnemie = Mob
+                        end
+                    end
+                    
+                end
+            end
+
+            if ClosestEnemie then
+
+                if LP.Character:FindFirstChildOfClass("Tool") then
+                    local enemieHRP = ClosestEnemie:FindFirstChild("HumanoidRootPart")
+                    local targetCFrame = enemieHRP and enemieHRP.Position or Vector3.new()
+
+                    local args = {
+                        [1] = targetCFrame
+                    }
+
+                    game:GetService("ReplicatedStorage").CombatSystem.Remotes.RequestHit:FireServer(unpack(args))
+                 end
+            end
+        end
+
+        task.wait()
+    end
+end)
+
+
 NewToggle("StartAutoRollClan", "Auto", "Auto Spin For Selected Clans", false, "ToggleAutoRollClan")
+NewToggle("StartAutoRollClan", "Auto", "Auto Spin For Selected Races", false, "ToggleAutoRollRaces")
 
 Toggles["StartAutoRollClan"].GetSignal:Connect(function()
     while Toggles["StartAutoRollClan"].CurrentValue do
@@ -226,7 +307,6 @@ Toggles["StartAutoRollClan"].GetSignal:Connect(function()
     end
 end)
 
-NewToggle("StartAutoRollClan", "Auto", "Auto Spin For Selected Races", false, "ToggleAutoRollRaces")
 
 Toggles["StartAutoRollClan"].GetSignal:Connect(function()
     while Toggles["StartAutoRollClan"].CurrentValue do
@@ -263,25 +343,3 @@ Toggles["LevelFarm"].GetSignal:Connect(function()
         task.wait()
     end
 end)
-
-Tabs.Misc:CreateSection({Name = " Codes ", Position = "Center", Color = Color3.fromRGB(0, 255, 157)})
-
-local CodesLabel = Tabs.Misc:CreateLabel("")
-
-local Types = {
-    ["All"] = {
-        ["Spins"] = 0,
-    },
-    ["Used"] = {
-        ["Spins"] = 0,
-    }
-}
-
-for i, v in ipairs(Types.All) do
-    Tabs.Misc:CreateButton({
-        Name = "Redeem " ..i.. " Code",
-        Callback = function()
-            
-        end,
-    })
-end
