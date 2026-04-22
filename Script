@@ -1,0 +1,287 @@
+local Rayfield = loadstring(game:HttpGet('https://raw.githubusercontent.com/Valveto/LyzerLibrary/refs/heads/main/Script.lua'))()
+local UtilsModule = loadstring(game:HttpGet("https://raw.githubusercontent.com/Kazeruy/Utils/refs/heads/main/Script.lua"))()
+local GoodSignal = loadstring(game:HttpGet("https://raw.githubusercontent.com/Kazeruy/GoodSignal/refs/heads/main/Script.lua"))()
+
+local Input = not game:GetService("UserInputService").TouchEnabled
+
+local PlaceInfos = game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+
+UtilsModule:Utils("Notification", {[1] = "Info", [2] = "Loaded as @" .. game.Players.LocalPlayer.DisplayName, [3] = 5})
+
+local Window = Rayfield:CreateWindow({
+   Name =  PlaceInfos.Name .. " | " .. "Luma Hub ( " .. (Input and "PC" or "Mobile") .. " | " .. identifyexecutor() .. " )",
+   Icon = 0,
+   Theme = "Default",
+   TextsFont = "Fredoka One",
+
+   ToggleUIKeybind = "K",
+
+   ConfigurationSaving = {
+      Enabled = true,
+      FolderName = tostring(game.PlaceId),
+      FileName = tostring(game.Players.LocalPlayer.UserId)
+   },
+
+   Discord = {
+      Enabled = true,
+      Invite = "https://discord.gg/78Q5Swp5gb",
+      RememberJoins = true 
+   },
+
+   BottomText = {
+      Enabled = true,
+      Text = "Version 1"
+   },
+})
+
+local Tabs = {
+    Farm                = Window:CreateTab("| Main Farm", 96100327662262),
+    Teleport           = Window:CreateTab("| Teleports", 138211174165019),
+    Auto                = Window:CreateTab("| Auto", 89186194152180),
+    Islands             = Window:CreateTab("| Islands", 140356366328893),
+    Misc                = Window:CreateTab("| Misc", 95014230592731),
+}
+
+local Dropdowns = {}
+local Toggles = {}
+local Buttons = {}
+local Paragraphs = {}
+local Sections = {}
+local Inputs = {}
+local Sliders = {}
+
+local States = {}
+
+local Resources = {}
+
+local function NewToggle(LocalName, Tab, Name, OriginalValue, SaveFlag)
+    Toggles[LocalName] = Tabs[Tab]:CreateToggle({
+        Name = Name,
+        CurrentValue = OriginalValue,
+        Flag = SaveFlag,
+        GetSignal = GoodSignal.new(),
+        Callback = function(Value)
+            Toggles[LocalName].GetSignal:Fire(Value)
+        end,
+    })
+
+    return Toggles[LocalName]
+end
+
+local function CheckIfSpawned()
+    local Player = game.Players.LocalPlayer
+    if Player and Player.Character and Player.Character:FindFirstChild("HumanoidRootPart") and Player.Character:FindFirstChild("Humanoid") and Player.Character.Humanoid.Health > 0 then
+        return true
+    end
+    return false
+end
+
+Tabs.Farm:CreateSection({Name = "Farm Settings", Position = "Center", Color = Color3.fromRGB(255, 255, 255)})
+
+Dropdowns["EnemiesDropdown"] = Tabs.Farm:CreateDropdown({
+   Name = "Select Enemies",
+   Options = {},
+   CurrentOption = {},
+   MultipleOptions = true,
+   Flag = "MobsDropdown",
+   Callback = function(Options)
+
+   end,
+})
+
+Tabs.Farm:CreateButton({
+   Name = "Refresh Enemies",
+   Callback = function()
+        local FoundedEntities = {}
+        
+        Dropdowns["EnemiesDropdown"]:Refresh(FoundedEntities)
+   end,
+})
+
+Dropdowns["WeaponsDropdown"] = Tabs.Farm:CreateDropdown({
+   Name = "Select Weapon",
+   Options = {},
+   CurrentOption = {},
+   MultipleOptions = false,
+   Flag = "DropdownWeapons",
+   Callback = function(Options)
+
+   end,
+})
+
+local function UpdateWeapons()
+    local Weapons = {}
+
+    for _, Tool in ipairs(game.Players.LocalPlayer.Backpack:GetChildren()) do
+        if Tool:IsA("Tool") and not table.find(Weapons, Tool.Name) then
+            table.insert(Weapons, Tool.Name)
+        end
+    end
+
+    for _, Tool in ipairs(game.Players.LocalPlayer.Character:GetChildren()) do
+        if Tool:IsA("Tool") and not table.find(Weapons, Tool.Name) then
+            table.insert(Weapons, Tool.Name)
+        end
+    end
+
+    Dropdowns["WeaponsDropdown"]:Refresh(Weapons)
+end
+
+Tabs.Farm:CreateButton({
+   Name = "Refresh Weapons",
+   Callback = function()
+        UpdateWeapons()
+   end,
+})
+
+UpdateWeapons()
+
+local ModesIndex = { ["Behind"] = CFrame.new(0, 0, 4), ["Under"] = CFrame.new(0, -4, 0) * CFrame.Angles(math.rad(90), math.rad(0), math.rad(0)), ["Above"] = CFrame.new(0, 4, 0) * CFrame.Angles(math.rad(-90), math.rad(0), math.rad(0)), }
+
+NewToggle("StartSelectedEnemies", "Farm", "Auto Farm Selected Enemies", false, "ToggleAutoMobs")
+
+Toggles["StartSelectedEnemies"].GetSignal:Connect(function()
+    while Toggles["StartSelectedEnemies"].CurrentValue do
+
+        if CheckIfSpawned() then
+            
+            local LP = game.Players.LocalPlayer
+
+            if not LP.Character:FindFirstChild(Dropdowns["WeaponsDropdown"].CurrentOption[1]) and LP.Backpack:FindFirstChild(Dropdowns["WeaponsDropdown"].CurrentOption[1]) then
+                LP.Backpack:FindFirstChild(Dropdowns["WeaponsDropdown"].CurrentOption[1]).Parent = LP.Character
+            end
+
+            local ClosestEnemie = nil
+            local ClosestDistance = math.huge
+
+          --[[  for _, Mob in ipairs(workspace.CharactersAndNPCs:GetChildren()) do
+                if Mob:IsA("Model") and table.find(Dropdowns["EnemiesDropdown"].CurrentOption, Mob.Name) and Mob:FindFirstChild("HumanoidRootPart") and Mob.Humanoid.Health > 0 then
+                    local Distance = (Mob.HumanoidRootPart.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude
+                    if Distance < ClosestDistance then
+                        ClosestDistance = Distance
+                        ClosestEnemie = Mob
+                    end
+                end
+            end]]
+
+            if ClosestEnemie then
+               
+            end
+        end
+
+        task.wait()
+    end
+end)
+
+Tabs.Farm:CreateSection({Name = "Other Settings", Position = "Center", Color = Color3.fromRGB(255, 255, 255)})
+
+local function UpdateModeDistance()
+    local mode = Dropdowns["ModesPositionDropdown"].CurrentOption[1]
+    local distance = Sliders["SliderDistance"].CurrentValue
+
+    if mode == "Behind" then
+        ModesIndex["Behind"] = CFrame.new(0, 0, distance)
+    elseif mode == "Above" then
+        ModesIndex["Above"] = CFrame.new(0, distance, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+    elseif mode == "Under" then
+        ModesIndex["Under"] = CFrame.new(0, -distance, 0) * CFrame.Angles(math.rad(90), 0, 0)
+    end
+end
+
+Dropdowns["ModesPositionDropdown"] = Tabs.Farm:CreateDropdown({
+    Name = "Farm Position",
+    Options = {"Behind", "Under", "Above"},
+    CurrentOption = {"Above"},
+    MultipleOptions = false,
+    Flag = "DropdownModesPosition",
+    Callback = function(selectedMode)
+        UpdateModeDistance()
+    end,
+})
+
+Sliders["SliderDistance"] = Tabs.Farm:CreateSlider({
+   Name = "Farm Distance",
+   Range = {0, 20},
+   Increment = 1,
+   Suffix = "",
+   CurrentValue = 8,
+   Flag = "Slider1", 
+   Callback = function(Value)
+        UpdateModeDistance()
+   end,
+})
+
+UpdateModeDistance()
+
+NewToggle("InstaKill", "Farm", "Insta Kill (will wait to do 10% of damage to mob)", false, "ToggleInstaKill")
+NewToggle("UseSkills", "Farm", "Use Skills", false, "ToggleUseSkills")
+
+NewToggle("StartAutoRollClan", "Auto", "Auto Spin For Selected Clans", false, "ToggleAutoRollClan")
+
+Toggles["StartAutoRollClan"].GetSignal:Connect(function()
+    while Toggles["StartAutoRollClan"].CurrentValue do
+
+        
+        task.wait(0.5)
+    end
+end)
+
+NewToggle("StartAutoRollClan", "Auto", "Auto Spin For Selected Races", false, "ToggleAutoRollRaces")
+
+Toggles["StartAutoRollClan"].GetSignal:Connect(function()
+    while Toggles["StartAutoRollClan"].CurrentValue do
+
+        
+        task.wait(0.5)
+    end
+end)
+
+Tabs.Auto:CreateSection({Name = "Level Farm", Position = "Center", Color = Color3.fromRGB(0, 255, 221)})
+
+local function GetQuest(level)
+    local availableQuests = {}
+    
+end
+
+local QuestLabel = Tabs.Auto:CreateLabel("")
+
+NewToggle("LevelFarm", "Auto", "Auto Level Farm", false, "ToggleLevelFarm")
+
+Toggles["LevelFarm"].GetSignal:Connect(function()
+    while Toggles["LevelFarm"].CurrentValue do
+        if CheckIfSpawned() then
+            local LP = game.Players.LocalPlayer
+            local weaponName = Dropdowns["WeaponsDropdown"].CurrentOption[1]
+
+            if not LP.Character:FindFirstChild(weaponName) and LP.Backpack:FindFirstChild(weaponName) then
+                LP.Backpack:FindFirstChild(weaponName).Parent = LP.Character
+            end
+
+
+        end
+
+        task.wait()
+    end
+end)
+
+Tabs.Misc:CreateSection({Name = " Codes ", Position = "Center", Color = Color3.fromRGB(0, 255, 157)})
+
+local CodesLabel = Tabs.Misc:CreateLabel("")
+
+local Types = {
+    ["All"] = {
+        ["Spins"] = 0,
+    },
+    ["Used"] = {
+        ["Spins"] = 0,
+    }
+}
+
+for i, v in ipairs(Types.All) do
+    Tabs.Misc:CreateButton({
+        Name = "Redeem " ..i.. " Code",
+        Callback = function()
+            
+        end,
+    })
+end
